@@ -191,7 +191,17 @@ openssl_patch() {
     # Patch the OpenSSL version with our metadata
     openssl_patch_version $replace_default
 
-    DEBFULLNAME="${DEBFULLNAME:-WolfSSL Developer}" DEBEMAIL="${DEBEMAIL:-support@wolfssl.com}" dch -l +wolfprov "Adjust VERSION.dat for custom build"
+    # OPENSSL_DEB_REVISION sets N in the +wolfprovN version suffix (default 1,
+    # the same as 'dch -l +wolfprov'). Bump it when rebuilding the same Debian
+    # source with a changed patch, so the new packages do not carry the same
+    # version string as different binaries already shipped.
+    local deb_rev=${OPENSSL_DEB_REVISION:-1}
+    if ! [[ "$deb_rev" =~ ^[1-9][0-9]*$ ]]; then
+        echo "Invalid OPENSSL_DEB_REVISION '$deb_rev'" >&2
+        exit 1
+    fi
+    DEBFULLNAME="${DEBFULLNAME:-WolfSSL Developer}" DEBEMAIL="${DEBEMAIL:-support@wolfssl.com}" \
+        dch -v "$(dpkg-parsechangelog -S Version)+wolfprov${deb_rev}" "Adjust VERSION.dat for custom build"
     DEBIAN_FRONTEND=noninteractive EDITOR=true dpkg-source --commit . adjust-version-dat
 }
 
@@ -258,6 +268,7 @@ main() {
                 echo "Environment:"
                 echo "  OPENSSL_SRC_VERSION    Pin the Debian source version (e.g. 3.0.20-1~deb12u2);"
                 echo "                         unset builds the highest version apt offers"
+                echo "  OPENSSL_DEB_REVISION   N in the +wolfprovN version suffix (default 1)"
                 exit 0
                 ;;
             --)
